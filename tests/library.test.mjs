@@ -1,3 +1,7 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {mkdtemp,mkdir,writeFile,rm} from 'node:fs/promises';import os from 'node:os';import path from 'node:path';import {stableId,scan} from '../scripts/build.mjs';
 test('数字排序变化保留身份，不同目录的同名歌曲互不影响',()=>{assert.equal(stableId('01_儿歌','01_小星星.mp3'),stableId('05_儿歌','09_小星星.mp3'));assert.notEqual(stableId('儿歌','小星星.mp3'),stableId('睡前','小星星.mp3'))});
 test('自动扫描、自然排序、封面、中文路径与冲突检查',async()=>{const root=await mkdtemp(path.join(os.tmpdir(),'planet-'));try{await mkdir(path.join(root,'02_快乐'));for(const name of ['10_第二首.mp3','01_第一首.mp3','cover.jpg','.DS_Store'])await writeFile(path.join(root,'02_快乐',name),'');let a=await scan(root);assert.equal(a.length,1);assert.equal(a[0].name,'快乐');assert.equal(a[0].tracks[0].title,'第一首');assert.ok(a[0].cover.endsWith('cover.jpg'));assert.ok(a[0].tracks[0].url.includes(encodeURIComponent('快乐')));await writeFile(path.join(root,'02_快乐','02_第一首.mp3'),'');await assert.rejects(()=>scan(root),/同名/)}finally{await rm(root,{recursive:true,force:true})}});
+test('曲库保存内容哈希和文件大小，同路径换歌时不会使用旧缓存',async()=>{
+ const root=await mkdtemp(path.join(os.tmpdir(),'planet-digest-'));
+ try{const f=path.join(root,'test.wav');await writeFile(f,'abc');const first=(await scan(root))[0].tracks[0];await writeFile(f,'def');const second=(await scan(root))[0].tracks[0];assert.equal(first.id,second.id);assert.equal(first.bytes,3);assert.notEqual(first.digest,second.digest);assert.match(second.digest,/^[0-9a-f]{64}$/)}finally{await rm(root,{recursive:true,force:true})}
+});

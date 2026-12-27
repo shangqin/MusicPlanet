@@ -12,7 +12,8 @@ export async function scan(root){
   if(files.length){
    const cover=entries.find(e=>e.isFile()&&/^cover\.(jpg|jpeg|png|webp)$/i.test(e.name));
    const url=f=>'music/'+[...dir.split('/').filter(Boolean),f].map(encodeURIComponent).join('/');
-   albums.push({id:dir.split('/').map(cleanName).join('/')||'音乐',name:cleanName(dir.split('/').at(-1)||'音乐'),cover:cover?url(cover.name):'icon.svg',tracks:files.map(f=>({id:stableId(dir,f.name),title:cleanName(f.name.replace(/\.[^.]+$/,'')),url:url(f.name)}))});
+   const tracks=[];for(const f of files){const data=await readFile(path.join(root,dir,f.name));tracks.push({id:stableId(dir,f.name),title:cleanName(f.name.replace(/\.[^.]+$/,'')),url:url(f.name),bytes:data.length,digest:createHash('sha256').update(data).digest('hex')});}
+   albums.push({id:dir.split('/').map(cleanName).join('/')||'音乐',name:cleanName(dir.split('/').at(-1)||'音乐'),cover:cover?url(cover.name):'icon.svg',tracks});
   }
   for(const entry of entries)if(entry.isDirectory())await walk(path.join(dir,entry.name));
  }
